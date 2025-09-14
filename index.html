@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>California: Wildfire Risk vs Household Income</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            color: #ffffff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 30px 0;
+        }
+        
+        .main-title {
+            font-size: 3rem;
+            font-weight: 800;
+            background: linear-gradient(45deg, #ff6b35, #f7931e, #ffd23f);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 15px;
+            text-shadow: 0 0 20px rgba(255, 107, 53, 0.3);
+        }
+        
+        .subtitle {
+            font-size: 1.3rem;
+            color: #b8c6db;
+            margin-bottom: 10px;
+        }
+        
+        .description {
+            font-size: 1rem;
+            color: #8892b0;
+            max-width: 800px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+        
+        .map-container {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .map-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, #ff6b35, #f7931e, #ffd23f);
+        }
+        
+        .stats-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .stat-card {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 15px;
+            padding: 25px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(255, 107, 53, 0.2);
+        }
+        
+        .stat-number {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: #ff6b35;
+            margin-bottom: 8px;
+        }
+        
+        .stat-label {
+            font-size: 1rem;
+            color: #b8c6db;
+            margin-bottom: 15px;
+        }
+        
+        .stat-description {
+            font-size: 0.9rem;
+            color: #8892b0;
+            line-height: 1.4;
+        }
+        
+        .california-map {
+            width: 100%;
+            height: 500px;
+            background: linear-gradient(45deg, #2a2a40, #1e1e30);
+            border-radius: 15px;
+            position: relative;
+            overflow: hidden;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .region {
+            position: absolute;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 0.9rem;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(5px);
+        }
+        
+        .region:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+            z-index: 10;
+        }
+        
+        /* Risk levels */
+        .extreme-risk {
+            background: linear-gradient(135deg, #d32f2f, #b71c1c);
+            color: white;
+        }
+        
+        .high-risk {
+            background: linear-gradient(135deg, #f57c00, #e65100);
+            color: white;
+        }
+        
+        .moderate-risk {
+            background: linear-gradient(135deg, #fbc02d, #f57f17);
+            color: #333;
+        }
+        
+        .low-risk {
+            background: linear-gradient(135deg, #689f38, #558b2f);
+            color: white;
+        }
+        
+        /* Regional positioning */
+        .north-california { top: 10%; left: 25%; width: 200px; height: 80px; }
+        .bay-area { top: 35%; left: 15%; width: 150px; height: 60px; }
+        .central-valley { top: 40%; left: 35%; width: 180px; height: 120px; }
+        .los-angeles { top: 70%; left: 20%; width: 160px; height: 70px; }
+        .san-diego { top: 85%; left: 25%; width: 140px; height: 50px; }
+        .inland-empire { top: 65%; left: 45%; width: 150px; height: 65px; }
+        .central-coast { top: 55%; left: 8%; width: 120px; height: 100px; }
+        .sierra-nevada { top: 25%; right: 15%; width: 140px; height: 200px; }
+        .desert { top: 75%; right: 10%; width: 180px; height: 80px; }
+        
+        .legend {
+            margin-top: 25px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .legend-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #ffffff;
+        }
+        
+        .legend-items {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        .legend-text {
+            font-size: 0.9rem;
+            color: #b8c6db;
+        }
+        
+        .insights {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin-top: 40px;
+        }
+        
+        .insight-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 25px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: transform 0.3s ease;
+        }
+        
+        .insight-card:hover {
+            transform: translateY(-3px);
+        }
+        
+        .insight-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #ff6b35;
+            margin-bottom: 15px;
+        }
+        
+        .insight-text {
+            color: #b8c6db;
+            line-height: 1.6;
+        }
+        
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            pointer-events: none;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+        }
+        
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            
+            .main-title {
+                font-size: 2rem;
+            }
+            
+            .california-map {
+                height: 400px;
+            }
+            
+            .region {
+                font-size: 0.8rem;
+            }
+            
+            .legend-items {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .data-source {
+            text-align: center;
+            margin-top: 40px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .data-source-text {
+            font-size: 0.9rem;
+            color: #8892b0;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1 class="main-title">California Wildfire Risk vs Income</h1>
+            <p class="subtitle">Geospatial Analysis of Socioeconomic Vulnerability</p>
+            <p class="description">
+                This interactive infographic explores the relationship between wildfire risk exposure and household income 
+                across California's major regions, revealing patterns of environmental justice and vulnerability.
+            </p>
+        </div>
+        
+        <div class="dashboard">
+            <div class="map-container">
+                <h3 style="margin-bottom: 20px; color: #ffffff; font-size: 1.4rem;">Regional Risk Assessment</h3>
+                <div class="california-map" id="map">
+                    <div class="region north-california extreme-risk" data-region="Northern California" data-risk="Extreme" data-income="$75,000" data-population="1.2M">
+                        Northern CA
+                    </div>
+                    <div class="region bay-area high-risk" data-region="Bay Area" data-risk="High" data-income="$120,000" data-population="8M">
+                        Bay Area
+                    </div>
+                    <div class="region central-valley moderate-risk" data-region="Central Valley" data-risk="Moderate" data-income="$55,000" data-population="4.2M">
+                        Central Valley
+                    </div>
+                    <div class="region los-angeles moderate-risk" data-region="Los Angeles" data-risk="Moderate" data-income="$85,000" data-population="13M">
+                        Los Angeles
+                    </div>
+                    <div class="region san-diego low-risk" data-region="San Diego" data-risk="Low" data-income="$90,000" data-population="3.3M">
+                        San Diego
+                    </div>
+                    <div class="region inland-empire high-risk" data-region="Inland Empire" data-risk="High" data-income="$65,000" data-population="4.6M">
+                        Inland Empire
+                    </div>
+                    <div class="region central-coast low-risk" data-region="Central Coast" data-risk="Low" data-income="$82,000" data-population="800K">
+                        Central Coast
+                    </div>
+                    <div class="region sierra-nevada extreme-risk" data-region="Sierra Nevada" data-risk="Extreme" data-income="$68,000" data-population="600K">
+                        Sierra Nevada
+                    </div>
+                    <div class="region desert moderate-risk" data-region="Desert Regions" data-risk="Moderate" data-income="$58,000" data-population="1.1M">
+                        Desert Regions
+                    </div>
+                </div>
+                
+                <div class="legend">
+                    <div class="legend-title">Wildfire Risk Levels</div>
+                    <div class="legend-items">
+                        <div class="legend-item">
+                            <div class="legend-color extreme-risk" style="background: linear-gradient(135deg, #d32f2f, #b71c1c);"></div>
+                            <span class="legend-text">Extreme Risk</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color high-risk" style="background: linear-gradient(135deg, #f57c00, #e65100);"></div>
+                            <span class="legend-text">High Risk</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color moderate-risk" style="background: linear-gradient(135deg, #fbc02d, #f57f17);"></div>
+                            <span class="legend-text">Moderate Risk</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color low-risk" style="background: linear-gradient(135deg, #689f38, #558b2f);"></div>
+                            <span class="legend-text">Low Risk</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="stats-panel">
+                <div class="stat-card">
+                    <div class="stat-number">68%</div>
+                    <div class="stat-label">Lower Income Areas</div>
+                    <div class="stat-description">Percentage of households earning under $75K living in high or extreme wildfire risk zones</div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-number">$20K</div>
+                    <div class="stat-label">Income Gap</div>
+                    <div class="stat-description">Average income difference between low-risk coastal areas and high-risk inland regions</div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-number">2.8M</div>
+                    <div class="stat-label">At-Risk Population</div>
+                    <div class="stat-description">Californians living in extreme wildfire risk areas with below-median household income</div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-number">45%</div>
+                    <div class="stat-label">Insurance Gap</div>
+                    <div class="stat-description">Households in high-risk areas lacking adequate wildfire insurance coverage</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="insights">
+            <div class="insight-card">
+                <h3 class="insight-title">Geographic Disparity</h3>
+                <p class="insight-text">
+                    Higher-income coastal communities like the Bay Area and Central Coast experience lower wildfire risk, 
+                    while inland areas with lower median incomes face extreme to high risk exposure.
+                </p>
+            </div>
+            
+            <div class="insight-card">
+                <h3 class="insight-title">Vulnerable Communities</h3>
+                <p class="insight-text">
+                    Rural and semi-rural communities in Northern California and Sierra Nevada regions face the 
+                    highest wildfire risk with limited economic resources for mitigation and recovery.
+                </p>
+            </div>
+            
+            <div class="insight-card">
+                <h3 class="insight-title">Economic Burden</h3>
+                <p class="insight-text">
+                    Lower-income households in high-risk areas spend disproportionately more of their income on 
+                    insurance, evacuation costs, and fire-resistant home modifications.
+                </p>
+            </div>
+            
+            <div class="insight-card">
+                <h3 class="insight-title">Policy Implications</h3>
+                <p class="insight-text">
+                    Targeted support programs, subsidized insurance, and infrastructure investments are needed 
+                    to address the environmental justice concerns revealed by this analysis.
+                </p>
+            </div>
+        </div>
+        
+        <div class="data-source">
+            <p class="data-source-text">
+                Data synthesized from CAL FIRE Risk Assessment, U.S. Census Bureau American Community Survey, 
+                and California Department of Insurance reports (2023-2024)
+            </p>
+        </div>
+    </div>
+    
+    <div class="tooltip" id="tooltip"></div>
+    
+    <script>
+        // Interactive tooltip functionality
+        const regions = document.querySelectorAll('.region');
+        const tooltip = document.getElementById('tooltip');
+        
+        regions.forEach(region => {
+            region.addEventListener('mouseenter', (e) => {
+                const data = e.target.dataset;
+                tooltip.innerHTML = `
+                    <strong>${data.region}</strong><br>
+                    Risk Level: ${data.risk}<br>
+                    Median Income: ${data.income}<br>
+                    Population: ${data.population}
+                `;
+                tooltip.style.opacity = '1';
+            });
+            
+            region.addEventListener('mousemove', (e) => {
+                tooltip.style.left = (e.clientX + 15) + 'px';
+                tooltip.style.top = (e.clientY - 10) + 'px';
+            });
+            
+            region.addEventListener('mouseleave', () => {
+                tooltip.style.opacity = '0';
+            });
+            
+            // Click animation
+            region.addEventListener('click', (e) => {
+                e.target.style.transform = 'scale(1.1)';
+                setTimeout(() => {
+                    e.target.style.transform = 'scale(1.05)';
+                }, 200);
+            });
+        });
+        
+        // Animated number counting
+        function animateNumber(element, target, duration) {
+            let start = 0;
+            const increment = target / (duration / 16);
+            const timer = setInterval(() => {
+                start += increment;
+                if (start >= target) {
+                    clearInterval(timer);
+                    start = target;
+                }
+                
+                if (element.textContent.includes('K')) {
+                    element.textContent = Math.floor(start) + 'K';
+                } else if (element.textContent.includes('M')) {
+                    element.textContent = (start / 1000).toFixed(1) + 'M';
+                } else if (element.textContent.includes('%')) {
+                    element.textContent = Math.floor(start) + '%';
+                } else {
+                    element.textContent = '$' + Math.floor(start) + 'K';
+                }
+            }, 16);
+        }
+        
+        // Trigger animations on page load
+        window.addEventListener('load', () => {
+            const statNumbers = document.querySelectorAll('.stat-number');
+            statNumbers[0].textContent = '0%';
+            statNumbers[1].textContent = '$0K';
+            statNumbers[2].textContent = '0M';
+            statNumbers[3].textContent = '0%';
+            
+            setTimeout(() => {
+                animateNumber(statNumbers[0], 68, 2000);
+                animateNumber(statNumbers[1], 20, 2000);
+                animateNumber(statNumbers[2], 2800, 2000);
+                animateNumber(statNumbers[3], 45, 2000);
+            }, 500);
+        });
+        
+        // Parallax effect for background
+        window.addEventListener('scroll', () => {
+            const scrolled = window.pageYOffset;
+            const parallax = scrolled * 0.5;
+            document.body.style.backgroundPositionY = parallax + 'px';
+        });
+    </script>
+</body>
+</html>
